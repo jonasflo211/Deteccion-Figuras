@@ -10,6 +10,55 @@
 #include <string>
 #include <vector>
 
+static long long cross(const cv::Point& o, const cv::Point& a, const cv::Point& b) {
+    return static_cast<long long>(a.x - o.x) * (b.y - o.y) -
+           static_cast<long long>(a.y - o.y) * (b.x - o.x);
+}
+
+// Manual convex hull (Monotonic Chain), returns hull in counterclockwise order.
+static std::vector<cv::Point> convexHullManual(std::vector<cv::Point> pts) {
+    if (pts.size() <= 1) return pts;
+    std::sort(pts.begin(), pts.end(), [](const cv::Point& a, const cv::Point& b) {
+        if (a.x != b.x) return a.x < b.x;
+        return a.y < b.y;
+    });
+    pts.erase(std::unique(pts.begin(), pts.end()), pts.end());
+    if (pts.size() <= 1) return pts;
+
+    std::vector<cv::Point> lower;
+    for (const auto& p : pts) {
+        while (lower.size() >= 2 &&
+               cross(lower[lower.size() - 2], lower[lower.size() - 1], p) <= 0) {
+            lower.pop_back();
+        }
+        lower.push_back(p);
+    }
+    std::vector<cv::Point> upper;
+    for (int i = static_cast<int>(pts.size()) - 1; i >= 0; --i) {
+        const auto& p = pts[i];
+        while (upper.size() >= 2 &&
+               cross(upper[upper.size() - 2], upper[upper.size() - 1], p) <= 0) {
+            upper.pop_back();
+        }
+        upper.push_back(p);
+    }
+    lower.pop_back();
+    upper.pop_back();
+    lower.insert(lower.end(), upper.begin(), upper.end());
+    return lower;
+}
+
+static bool isConvexByHull(const std::vector<cv::Point>& poly) {
+    if (poly.size() < 3) return false;
+    std::vector<cv::Point> hull = convexHullManual(poly);
+    if (hull.size() != poly.size()) return false;
+    // All polygon points must be in the hull
+    for (const auto& p : poly) {
+        if (std::find(hull.begin(), hull.end(), p) == hull.end()) return false;
+    }
+    return true;
+}
+
 static double angleCos(const cv::Point& a, const cv::Point& b, const cv::Point& c) {
     cv::Point2f ab = a - b;
     cv::Point2f cb = c - b;
@@ -202,7 +251,7 @@ static std::vector<Detection> detectShapes(const cv::Mat& frameBgr,
         std::vector<cv::Point> approxPoly;
         cv::approxPolyDP(c, approxPoly, std::clamp(approx, 0.005, 0.03) * peri, true);
         if (approxPoly.size() < 3) continue;
-        if (!cv::isContourConvex(approxPoly)) continue;
+        if (!isConvexByHull(approxPoly)) continue;
 
         // 5) Classify
         std::string label = classifyShape(c, approxPoly, minCircularity, aspectTol);
@@ -277,4 +326,3 @@ int main(int argc, char** argv) {
 
     return 0;
 }
-
