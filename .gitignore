@@ -1,0 +1,17 @@
+build/
+.vs/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
+*.dir/
+*.exe
+*.dll
+*.lib
+*.obj
+*.pdb
+*.ipch
+*.suo
+*.user
+*.vcxproj*
+*.sln
